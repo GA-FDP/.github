@@ -1,0 +1,44 @@
+name: Scan conda packages for tokens
+description: >
+  Fail if any built conda package contains a JWT or the literal value of a
+  secret. Run it after the build and before any upload. Prints file names,
+  never the matched text.
+
+inputs:
+  packages:
+    description: Package files or directories to search for *.conda / *.tar.bz2, one per line.
+    required: true
+  forbidden-values:
+    description: >
+      Literal secret values that must not appear, one per line, e.g.
+      `secrets.BEARER_TOKEN`. Empty values are ignored (fork PRs have no secrets).
+    required: false
+    default: ''
+  allow-jwt:
+    description: >
+      Path globs, relative to the package root, whose JWT-shaped strings are
+      known test fixtures. Does not exempt forbidden-values.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Scan packages
+      shell: bash
+      env:
+        SCAN_PACKAGES: ${{ inputs.packages }}
+        SCAN_FORBIDDEN: ${{ inputs.forbidden-values }}
+        SCAN_ALLOW_JWT: ${{ inputs.allow-jwt }}
+      run: |
+        set -euo pipefail
+        args=()
+        while IFS= read -r p; do
+          p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+          [ -n "$p" ] && args+=("$p")
+        done <<< "$SCAN_PACKAGES"
+        if [ ${#args[@]} -eq 0 ]; then
+          echo "::error::scan-packages: the packages input is empty"
+          exit 1
+        fi
+        bash "${{ github.action_path }}/scan.sh" "${args[@]}"

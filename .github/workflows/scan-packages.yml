@@ -1,0 +1,44 @@
+name: scan-packages action
+
+on:
+  push:
+    branches: [main]
+    tags: ['scan-packages-v*']
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unit tests
+        run: bash actions/scan-packages/test.sh
+
+      - name: Make a canary package with a JWT in info/
+        run: |
+          d=$(mktemp -d)
+          mkdir -p "$d/info" out
+          echo '{"name":"canary","version":"0"}' > "$d/info/index.json"
+          jwt() { printf '%s' "$1" | base64 | tr -d '\n=' | tr '+/' '-_'; }
+          echo "BEARER_TOKEN: $(jwt '{"alg":"ES256","kid":"canary"}').$(jwt '{"sub":"canary"}').$(jwt 'fake-signature-bytes')" > "$d/info/tests.yaml"
+          (cd "$d" && tar -cf - info | zstd -q -o info-canary.tar.zst && zip -q "$GITHUB_WORKSPACE/out/canary-0-0.conda" info-canary.tar.zst)
+
+      - name: The action must reject the canary
+        id: canary
+        continue-on-error: true
+        uses: ./actions/scan-packages
+        with:
+          packages: out
+
+      - name: Check the verdict
+        env:
+          OUTCOME: ${{ steps.canary.outcome }}
+        run: |
+          [ "$OUTCOME" = failure ] || { echo "::error::the canary passed the scan"; exit 1; }
+          echo "canary rejected, as it should be"
