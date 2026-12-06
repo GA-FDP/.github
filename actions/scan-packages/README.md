@@ -10,7 +10,7 @@ package and file, never the matched text. If a package extracts to nothing or ha
       - name: Scan packages for tokens
         uses: GA-FDP/.github/actions/scan-packages@scan-packages-v1
         with:
-          packages: ${{ env.HOME }}/outdir   # files or directories, one per line
+          packages: ~/outdir   # files or directories, one per line; ~/ = $HOME
           forbidden-values: ${{ secrets.BEARER_TOKEN }}
           # allow-jwt: etc/conda/test-files/fdp/*/tests/test_auth.py
 ```

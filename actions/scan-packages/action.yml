@@ -6,7 +6,9 @@ description: >
 
 inputs:
   packages:
-    description: Package files or directories to search for *.conda / *.tar.bz2, one per line.
+    description: >
+      Package files or directories to search for *.conda / *.tar.bz2, one per
+      line. A leading ~/ means $HOME (expressions cannot read $HOME).
     required: true
   forbidden-values:
     description: >
@@ -35,6 +37,7 @@ runs:
         args=()
         while IFS= read -r p; do
           p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+          case "$p" in "~/"*) p="$HOME/${p#"~/"}" ;; esac
           [ -n "$p" ] && args+=("$p")
         done <<< "$SCAN_PACKAGES"
         if [ ${#args[@]} -eq 0 ]; then

@@ -23,18 +23,19 @@ jobs:
       - name: Make a canary package with a JWT in info/
         run: |
           d=$(mktemp -d)
-          mkdir -p "$d/info" out
+          mkdir -p "$d/info" ~/canary-out
           echo '{"name":"canary","version":"0"}' > "$d/info/index.json"
           jwt() { printf '%s' "$1" | base64 | tr -d '\n=' | tr '+/' '-_'; }
           echo "BEARER_TOKEN: $(jwt '{"alg":"ES256","kid":"canary"}').$(jwt '{"sub":"canary"}').$(jwt 'fake-signature-bytes')" > "$d/info/tests.yaml"
-          (cd "$d" && tar -cf - info | zstd -q -o info-canary.tar.zst && zip -q "$GITHUB_WORKSPACE/out/canary-0-0.conda" info-canary.tar.zst)
+          (cd "$d" && tar -cf - info | zstd -q -o info-canary.tar.zst && zip -q "$HOME/canary-out/canary-0-0.conda" info-canary.tar.zst)
 
       - name: The action must reject the canary
         id: canary
         continue-on-error: true
         uses: ./actions/scan-packages
         with:
-          packages: out
+          # ~/ is how callers name ${HOME}/outdir
+          packages: ~/canary-out
 
       - name: Check the verdict
         env:
