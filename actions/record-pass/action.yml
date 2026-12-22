@@ -1,0 +1,23 @@
+name: Record that this tree passed the full suite
+description: >
+  Upload an empty marker named after the checked-out git tree, for check-pass.
+  Use it in a job that needs every test job, and only when none were skipped.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+    - id: tree
+      shell: bash
+      run: |
+        set -euo pipefail
+        tree=$(git rev-parse 'HEAD^{tree}')
+        echo "tree=$tree" >> "$GITHUB_OUTPUT"
+        echo "$tree" > "$RUNNER_TEMP/tested-tree"
+        echo "Full suite passed on tree $tree" >> "$GITHUB_STEP_SUMMARY"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: tested-tree-${{ steps.tree.outputs.tree }}
+        path: ${{ runner.temp }}/tested-tree
+        retention-days: 3
+        overwrite: true
