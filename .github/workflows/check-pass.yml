@@ -1,0 +1,53 @@
+name: check-pass actions
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 actions/check-pass/test_check.py
+
+  lookup:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: pass
+        uses: ./actions/check-pass
+
+      - id: too-old
+        uses: ./actions/check-pass
+        with:
+          max-age-hours: '0'
+
+      - name: Check the verdicts
+        env:
+          EVENT: ${{ github.event_name }}
+          FULL: ${{ steps.pass.outputs.full }}
+          TOO_OLD: ${{ steps.too-old.outputs.full }}
+        run: |
+          echo "full=$FULL, with max age 0: $TOO_OLD"
+          [ "$TOO_OLD" = true ] || { echo "::error::a pass older than the limit was used"; exit 1; }
+          case "$EVENT:$FULL" in
+            pull_request:true | push:true | push:false) ;;
+            *) echo "::error::unexpected verdict"; exit 1 ;;
+          esac
+
+  record:
+    needs: [test, lookup]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./actions/record-pass

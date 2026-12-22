@@ -1,0 +1,27 @@
+name: Check for a recent pass of this tree
+description: >
+  Output full=false when a push to main or a staging-* tag has a git tree that
+  passed the full suite recently (see record-pass). Anything else, including a
+  failed lookup, gives full=true. The job needs actions: read and contents: read.
+
+inputs:
+  max-age-hours:
+    description: How old a pass may be.
+    required: false
+    default: '48'
+
+outputs:
+  full:
+    description: "'false' if repeat tests may be skipped. Callers test for != 'false'."
+    value: ${{ steps.check.outputs.full }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+    - id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MAX_AGE_HOURS: ${{ inputs.max-age-hours }}
+      run: python3 "${{ github.action_path }}/check.py"
