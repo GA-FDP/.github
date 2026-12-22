@@ -37,6 +37,7 @@ class CheckPass(unittest.TestCase):
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 test.paths.append(self.path)
+                test.auth = self.headers["Authorization"]
                 self.send_response(test.status)
                 self.end_headers()
                 self.wfile.write(test.body)
@@ -92,6 +93,7 @@ class CheckPass(unittest.TestCase):
         self.assertEqual(self.check(self.marker()), "full=false\n")
         self.assertIn("https://github.example/o/r/actions/runs/77", self.summary)
         self.assertIn(f"name=tested-tree-{self.tree}", self.paths[0])
+        self.assertEqual(self.auth, "Bearer t")
 
     def test_recent_pass_skips_on_a_staging_tag(self):
         self.assertEqual(self.check(self.marker(), ref="refs/tags/staging-1.2.3"), "full=false\n")
@@ -105,6 +107,7 @@ class CheckPass(unittest.TestCase):
             ("schedule", "refs/heads/main"),
             ("workflow_dispatch", "refs/heads/main"),
             ("push", "refs/tags/release-1.2.3"),
+            ("push", "refs/heads/other"),
         ]:
             with self.subTest(event=event, ref=ref):
                 self.assertEqual(self.check(self.marker(), event=event, ref=ref), "full=true\n")
